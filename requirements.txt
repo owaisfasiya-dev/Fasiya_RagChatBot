@@ -7,3 +7,6 @@ langchain-openai
 langchain-groq
 langchain-chroma
 chromadb
+langchain-huggingface
+sentence-transformers
+torch
