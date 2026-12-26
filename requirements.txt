@@ -5,3 +5,12 @@ langchain-core
 langchain-community
 langchain-openai
 langchain-groq
+streamlit
+python-dotenv
+langchain
+langchain-core
+langchain-community
+langchain-openai
+langchain-groq
+langchain-chroma
+chromadb
