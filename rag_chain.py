@@ -62,10 +62,10 @@ def format_docs(docs: list[Document]) -> str:
 
 def build_chain():
 
-    api_key = os.getenv("GROQ_API_KEY")
+    api_key = os.getenv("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")
 
     if not api_key:
-        raise ValueError("GROQ_API_KEY is missing.")
+        raise ValueError("GROQ_API_KEY is missing")
 
     retriever = build_retriever()
 
