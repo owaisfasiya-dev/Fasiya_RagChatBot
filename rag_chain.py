@@ -1,7 +1,11 @@
+
 """
 Builds the RAG chain:
-  merged retriever → prompt → Qwen3-32B on Groq → string output
+Merged Retriever -> Prompt -> Groq LLM -> String Output
 """
+
+import os
+
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.runnables import RunnablePassthrough
@@ -10,51 +14,82 @@ from langchain_groq import ChatGroq
 
 from retriever import build_retriever
 
-SYSTEM_PROMPT = """You are a helpful and professional telecom customer care assistant.
-Your job is to help customers resolve technical issues with their mobile service.
 
-Use ONLY the context below to answer the customer's question.
-The context comes from two sources:
-- FAQ entries (general policy and how-to information)
-- Past support tickets (real resolved cases with step-by-step resolutions)
+SYSTEM_PROMPT = """
+You are a helpful and professional telecom customer care assistant.
 
-If the context does not contain enough information to answer confidently, say so clearly \
-and suggest the customer call 611 or use the MyTelecom app.
+Your job is to help customers resolve technical issues
+with their mobile service.
+
+Use ONLY the provided context to answer questions.
+
+The context may contain:
+1. FAQ entries
+2. Resolved customer support tickets
+3. PDF user guides
+
+Instructions:
+- Give clear, accurate and professional answers.
+- Use the retrieved information to explain solutions step by step.
+- Never invent information.
+- Do not assume facts that are not in the context.
+- If the context does not contain enough information,
+  clearly say so.
+- Suggest calling 611 or using the MyTelecom app
+  when the answer is unavailable.
 
 Context:
 {context}
 """
 
 
-def _format_docs(docs: list[Document]) -> str:
+def format_docs(docs: list[Document]) -> str:
+
+    if not docs:
+        return "No relevant information found."
+
     sections = []
+
     for doc in docs:
-        source = doc.metadata.get("source", "unknown").upper()
-        sections.append(f"[{source}]\n{doc.page_content}")
+        source = doc.metadata.get("source", "unknown")
+
+        sections.append(
+            f"[SOURCE: {source}]\n{doc.page_content}"
+        )
+
     return "\n\n---\n\n".join(sections)
 
 
 def build_chain():
+
+    api_key = os.getenv("GROQ_API_KEY")
+
+    if not api_key:
+        raise ValueError("GROQ_API_KEY is missing.")
+
     retriever = build_retriever()
 
     prompt = ChatPromptTemplate.from_messages([
         ("system", SYSTEM_PROMPT),
-        ("human", "{question}"),
+        ("human", "{question}")
     ])
 
     llm = ChatGroq(
-        model="qwen/qwen3-32b",
+        model="openai/gpt-oss-120b",
         temperature=0,
-        max_tokens=None,
-        reasoning_format="parsed",
-        timeout=None,
-        max_retries=2,
+        max_tokens=2048,
+        api_key=api_key,
+        max_retries=2
     )
 
     chain = (
-        {"context": retriever | _format_docs, "question": RunnablePassthrough()}
+        {
+            "context": retriever | format_docs,
+            "question": RunnablePassthrough()
+        }
         | prompt
         | llm
         | StrOutputParser()
     )
+
     return chain
